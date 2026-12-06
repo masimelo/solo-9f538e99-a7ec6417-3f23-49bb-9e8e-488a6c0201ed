@@ -23,6 +23,10 @@ services:
       #   snapshot 快照一致扫描，旧 cookie+verifier 继续取同一版原列表
       NFS_SCAN_POLICY: strict
       NFS_PAGE_SIZE: "2"
+      # 旧卷（meta schema v1）升级到 v2 后，持有升级前 strict verifier 的处理：
+      #   legacy     （默认）用升级前冻结的目录项表示把该次扫描续完（同一表示）
+      #   bad_cookie 直接返回 NFS3ERR_BAD_COOKIE(10003)，要求客户端重扫
+      NFS_LEGACY_CURSOR_MODE: legacy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
       interval: 10s

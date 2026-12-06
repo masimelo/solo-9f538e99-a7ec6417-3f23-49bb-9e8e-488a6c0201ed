@@ -51,6 +51,7 @@ def register_routes(app: Flask) -> None:
                 "page_size": request.args.get("page_size"),
                 "policy": request.args.get("policy"),
                 "dir_fh": request.args.get("dir_fh"),
+                "legacy_mode": request.args.get("legacy_mode"),
             }
         else:
             payload = _body()
@@ -63,6 +64,7 @@ def register_routes(app: Flask) -> None:
                 dir_fh=payload.get("dir_fh") or None,
                 dircount=payload.get("dircount"),
                 maxcount=payload.get("maxcount"),
+                legacy_mode=payload.get("legacy_mode") or None,
             )
             return jsonify({"ok": True, **result})
         except NfsError as exc:
@@ -132,7 +134,41 @@ def register_routes(app: Flask) -> None:
         except SimHttpError as exc:
             return jsonify({"ok": False, "error": str(exc), "nfs_status": exc.nfs_status}), exc.http_status
 
+    @app.post("/api/nfs/readlink")
+    @app.get("/api/nfs/readlink")
+    def api_readlink():
+        if request.method == "GET":
+            fh = request.args.get("fh", "")
+            name = request.args.get("name", "")
+        else:
+            b = _body()
+            fh = b.get("fh", "")
+            name = b.get("name", "")
+        try:
+            return jsonify({"ok": True, **sim.readlink(fh_hex=fh or None, name=name or None)})
+        except NfsError as exc:
+            return jsonify(
+                {
+                    "ok": False,
+                    "procedure": "READLINK",
+                    "status": exc.nfs_status,
+                    "status_name": exc.status_name,
+                    "error": str(exc),
+                }
+            ), 200
+        except SimHttpError as exc:
+            return jsonify({"ok": False, "error": str(exc), "nfs_status": exc.nfs_status}), exc.http_status
+
     # ------------------------------------------------------------- mutations
+    @app.post("/api/ops/symlink")
+    def api_symlink():
+        b = _body()
+        try:
+            result = sim.symlink(b.get("name", ""), b.get("target", ""))
+            return jsonify(result)
+        except SimHttpError as exc:
+            return jsonify({"ok": False, "error": str(exc), "nfs_status": exc.nfs_status}), exc.http_status
+
     @app.post("/api/ops/rename")
     def api_rename():
         b = _body()
@@ -167,6 +203,11 @@ def register_routes(app: Flask) -> None:
     @app.post("/api/reset")
     def api_reset():
         return jsonify(sim.reset())
+
+    @app.post("/api/admin/simulate-legacy-volume")
+    def api_simulate_legacy_volume():
+        # 演练辅助（非 NFS 过程）：无需重启即可走与真实旧卷升级完全相同的代码路径。
+        return jsonify({"ok": True, **sim.simulate_legacy_volume_upgrade()})
 
     @app.get("/api/events")
     def api_events():

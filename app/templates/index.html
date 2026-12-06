@@ -65,14 +65,15 @@
           <tr>
             <th class="col-cookie">cookie</th>
             <th class="col-name">文件名</th>
+            <th class="col-type">类型</th>
             <th class="col-id">fileid (inode)</th>
             <th class="col-fh">文件句柄 nfs_fh3（hex）</th>
             <th class="col-size">大小</th>
-            <th class="col-op">READ</th>
+            <th class="col-op">操作</th>
           </tr>
         </thead>
         <tbody id="entries-body">
-          <tr class="placeholder"><td colspan="6">点击「开始 / 回到首页」发起第一次 READDIRPLUS（样例 a、b、c、d，每页 2 条）。</td></tr>
+          <tr class="placeholder"><td colspan="7">点击「开始 / 回到首页」发起第一次 READDIRPLUS（样例 a、b、c、d，每页 2 条；符号链接显示为 NF3LNK）。</td></tr>
         </tbody>
       </table>
     </div>
@@ -124,6 +125,17 @@
       <textarea id="write-content" rows="2" placeholder="写入内容（UTF-8）"></textarea>
     </form>
 
+    <form id="form-symlink" class="op-form">
+      <h3>建相对符号链接 SYMLINK（同目录文件名）</h3>
+      <div class="form-row">
+        <input id="symlink-name" value="l" required>
+        <span class="arrow">→</span>
+        <input id="symlink-target" value="c" required>
+        <button class="btn warn" type="submit">建链接</button>
+      </div>
+      <p class="hint">只允许指向<strong>同目录单段文件名</strong>的相对链接；链接自身获得独立 inode/句柄，类型 <code>NF3LNK</code>。目标改名后链接变“断链”，但链接与原目标名仍保留。</p>
+    </form>
+
     <div class="form-row">
       <button class="btn danger" id="btn-reset">↺ 重置为 a/b/c/d 样例</button>
     </div>
@@ -135,18 +147,25 @@
         <button class="btn primary" id="btn-run-selected">按当前策略执行</button>
         <button class="btn success" id="btn-run-dual">双策略对照（严格 + 快照）</button>
       </div>
+      <h3>🔗 符号链接 / 旧卷升级专项</h3>
+      <div class="form-row">
+        <button class="btn warn" id="btn-run-symlink">断链读回演练</button>
+        <button class="btn" id="btn-run-upgrade">旧卷升级 · 游标续读</button>
+      </div>
       <div id="timeline" class="timeline"></div>
     </div>
   </section>
 
   <section class="card">
-    <div class="card-head"><h2>③ 凭句柄读文件（NFS READ）</h2></div>
+    <div class="card-head"><h2>③ 凭句柄读文件（NFS READ / READLINK）</h2></div>
     <div class="form-row">
       <input id="read-fh" placeholder="粘贴 nfs_fh3 hex，或点击上表「读正文」">
       <button class="btn primary" id="btn-read-fh">READ</button>
+      <button class="btn warn" id="btn-readlink-fh">READLINK</button>
     </div>
     <div id="reader-result" class="reader">
-      <p class="hint">读取成功后会显示句柄解析到的<strong>当前目录名</strong>与正文——旧 b 句柄应解析到 <code>0-b</code> 并返回原始正文。</p>
+      <p class="hint">普通文件用 <strong>READ</strong>：旧 b 句柄应解析到 <code>0-b</code> 并返回原始正文。<br>
+      符号链接（<code>NF3LNK</code>）用 <strong>READLINK</strong>：返回链接保存的原目标名；对链接句柄发普通 READ 会被拒绝（NFS3ERR_INVAL）。</p>
     </div>
   </section>
 
@@ -156,15 +175,15 @@
     </div>
     <div class="state-grid">
       <div>
-        <h3>当前目录项（文件名字典序）</h3>
+        <h3>当前目录项（文件名字典序 · lstat 不跟随）</h3>
         <table class="mini-table">
-          <thead><tr><th>name</th><th>fileid</th><th>cookie</th><th>size</th></tr></thead>
-          <tbody id="live-body"><tr><td colspan="4" class="placeholder">加载中…</td></tr></tbody>
+          <thead><tr><th>name</th><th>类型</th><th>fileid</th><th>cookie</th><th>链接目标/大小</th></tr></thead>
+          <tbody id="live-body"><tr><td colspan="5" class="placeholder">加载中…</td></tr></tbody>
         </table>
       </div>
       <div>
-        <h3>冻结中的扫描快照</h3>
-        <div id="snap-list" class="snap-list"><p class="hint">暂无快照（选择「快照一致扫描」并开始后出现）。</p></div>
+        <h3>冻结中的扫描快照 / 旧卷遗留代际</h3>
+        <div id="snap-list" class="snap-list"><p class="hint">暂无快照（选择「快照一致扫描」并开始后出现；旧卷升级后这里会出现遗留代际冻结表）。</p></div>
       </div>
     </div>
     <h3>操作事件流</h3>
